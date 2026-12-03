@@ -37,20 +37,20 @@ pipeline {
     post {
         success {
             archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
-            publishChecks name: 'ci/validacion',
+            publishChecks name: 'ci/validation',
                           conclusion: 'SUCCESS',
-                          title: 'Validaciones OK',
-                          summary: 'Build, tests y Quality Gate aprobados.'
+                          title: 'Passed',
+                          summary: 'Build and Quality Gate passed.'
         }
         failure {
-            publishChecks name: 'ci/validacion',
+            publishChecks name: 'ci/validation',
                           conclusion: 'FAILURE',
-                          title: 'Validaciones fallidas',
-                          summary: 'Falló el build, los tests o el Quality Gate.',
+                          title: 'Failed',
+                          summary: 'Build or Quality Gate failed.',
                           detailsURL: env.BUILD_URL
             script {
                 if (env.CHANGE_ID) {
-                    pullRequest.comment("Pipeline fallido. Revisar build #${env.BUILD_NUMBER}: ${env.BUILD_URL}")
+                    pullRequest.comment("Pipeline failed. See build #${env.BUILD_NUMBER}: ${env.BUILD_URL}")
                 }
             }
         }
