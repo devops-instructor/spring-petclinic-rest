@@ -1,0 +1,72 @@
+pipeline {
+  agent {
+    kubernetes {
+      defaultContainer 'maven'
+      yamlFile 'KubernetesPod.yaml'
+    }
+  }
+
+  stages {
+        stage('Run maven') {
+            steps {
+              sh 'mvn clean package -DskipTests -B -ntp'
+            }
+        }
+        stage("Publish Artifacts on Docker") {
+            steps {
+                container('kaniko') {
+                    script {
+                        def pom = readMavenPom file: 'pom.xml'
+                        def artifactId = pom.artifactId
+                        def version = pom.version
+
+                        env.IMAGE_VERSION = "danycenas/${artifactId}:${version}"
+                        env.IMAGE_LATEST  = "danycenas/${artifactId}:latest"
+
+                        withCredentials([usernamePassword(
+                            credentialsId: 'dockerhub-credentials',
+                            usernameVariable: 'DOCKER_USERNAME',
+                            passwordVariable: 'DOCKER_PASSWORD'
+                        )]) {
+                            sh '''
+                                AUTH=$(printf "%s:%s" "$DOCKER_USERNAME" "$DOCKER_PASSWORD" | base64 | tr -d '\\n')
+                                mkdir -p /kaniko/.docker
+                                printf '{"auths":{"https://index.docker.io/v1/":{"auth":"%s"}}}' "$AUTH" > /kaniko/.docker/config.json
+
+                                /kaniko/executor \
+                                --context=$(pwd) \
+                                --dockerfile=$(pwd)/Dockerfile \
+                                --destination="$IMAGE_VERSION" \
+                                --destination="$IMAGE_LATEST" \
+                                --log-format=text
+                            '''
+                        }
+                    }
+                }
+            }
+        }
+        stage('K8s deploy') {
+            steps {
+                withKubeConfig([credentialsId: 'kubernetes-credentials']) {
+                    sh 'whoami'
+                    sh 'env | sort'
+
+
+                    sh 'curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"'
+                    sh 'install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl'
+                    sh 'chmod u+x ./kubectl'
+
+
+                    sh 'which kubectl'
+                    sh '/usr/local/bin/kubectl version --client --output=yaml'
+                    sh 'kubectl version'
+                   
+                    sh "sed -i 's|image: danycenas/spring-petclinic-rest:latest|image: ${IMAGE_VERSION}|' deployment.yaml"
+                    sh 'cat deployment.yaml'
+                    // sh 'kubectl apply -f deployment.yaml'
+                    // sh 'kubectl apply -f service.yaml'
+                }
+            }
+        }
+  }
+}
