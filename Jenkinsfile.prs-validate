@@ -22,6 +22,11 @@ pipeline {
                             "-Dsonar.pullrequest.key=${env.CHANGE_ID} -Dsonar.pullrequest.branch=${env.CHANGE_BRANCH} -Dsonar.pullrequest.base=${env.CHANGE_TARGET}" :
                             "-Dsonar.branch.name=${env.BRANCH_NAME}"
                         sh "mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -B -ntp ${sonarArgs}"
+
+                        def pom = readMavenPom file: 'pom.xml'
+                        def groupId = pom.groupId ?: pom.parent.groupId
+                        def target = env.CHANGE_ID ? "pullRequest=${env.CHANGE_ID}" : "branch=${env.BRANCH_NAME}"
+                        env.SONAR_DASHBOARD = "${env.SONAR_HOST_URL}/dashboard?id=${groupId}:${pom.artifactId}&${target}"
                     }
                 }
             }
@@ -47,7 +52,10 @@ pipeline {
                           conclusion: 'FAILURE',
                           title: 'Quality Gate failed',
                           summary: 'SonarQube rejected this commit.',
-                          text: "See the [build log](${env.BUILD_URL}console).",
+                          text: """
+                            See the [build log](${env.BUILD_URL}console).
+                            ${env.SONAR_DASHBOARD ? "See the [SonarQube analysis](${env.SONAR_DASHBOARD})." : ''}
+                          """,
                           detailsURL: env.BUILD_URL
             script {
                 if (env.CHANGE_ID) {
