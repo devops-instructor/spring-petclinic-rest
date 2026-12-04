@@ -5,7 +5,6 @@ pipeline {
         }
     }
     environment {
-        // MAVEN_OPTS = "-Dmaven.repo.local=${WORKSPACE}/.m2/repository"
         HOME = "${WORKSPACE}"
         SONAR_USER_HOME = "${WORKSPACE}/.sonar"
     }
