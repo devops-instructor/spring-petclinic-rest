@@ -5,7 +5,8 @@ pipeline {
         }
     }
     environment {
-        MAVEN_OPTS = "-Dmaven.repo.local=${WORKSPACE}/.m2/repository"
+        // MAVEN_OPTS = "-Dmaven.repo.local=${WORKSPACE}/.m2/repository"
+        HOME = "${WORKSPACE}"
         SONAR_USER_HOME = "${WORKSPACE}/.sonar"
     }
     stages {
@@ -17,6 +18,7 @@ pipeline {
         stage('SonarQube') {
             steps {
                 withSonarQubeEnv('sonarqube') {
+                    sh 'env | sort'
                     script {
                         def sonarArgs = env.CHANGE_ID ?
                             "-Dsonar.pullrequest.key=${env.CHANGE_ID} -Dsonar.pullrequest.branch=${env.CHANGE_BRANCH} -Dsonar.pullrequest.base=${env.CHANGE_TARGET}" :
@@ -53,8 +55,9 @@ pipeline {
                           title: 'Quality Gate failed',
                           summary: 'SonarQube rejected this commit.',
                           text: """
-                            See the [build log](${env.BUILD_URL}console).
-                            ${env.SONAR_DASHBOARD ? "See the [SonarQube analysis](${env.SONAR_DASHBOARD})." : ''}
+                          See the [build log](${env.BUILD_URL}console).
+
+                          ${env.SONAR_DASHBOARD ? "See the [SonarQube analysis](${env.SONAR_DASHBOARD})." : ''}
                           """,
                           detailsURL: env.BUILD_URL
             script {
